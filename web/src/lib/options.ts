@@ -24,12 +24,12 @@ export const CONTENT_MODES: {
   },
   {
     value: 'auto',
-    label: 'Dateiname – bei Unsicherheit auch Inhalt',
+    label: 'Bei Unsicherheit auch Inhalt',
     hint: 'Claude sieht zuerst nur den Dateinamen und liest den Inhalt nur, wenn das nicht reicht.',
   },
   {
     value: 'always',
-    label: 'Immer auch den Inhalt lesen',
+    label: 'Immer auch Inhalt',
     hint: 'Claude liest bei jeder Datei auch den Inhalt – am genauesten, aber der Inhalt wird übertragen.',
   },
 ]

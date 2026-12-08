@@ -9,7 +9,6 @@ import {
 import { toast } from 'sonner'
 import { Hint } from '@/components/hint'
 import { Spinner } from '@/components/spinner'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -20,7 +19,6 @@ import {
 } from '@/components/ui/card'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import {
-  Table,
   TableBody,
   TableCell,
   TableHead,
@@ -34,32 +32,16 @@ import { cn } from '@/lib/utils'
 import { useApp } from '@/state/app'
 import { AssignDialog } from './assign-dialog'
 
-const STATUS_BADGE: Record<
-  EntryStatus,
-  { variant: 'secondary' | 'outline' | 'ghost'; className?: string }
-> = {
-  sortiert: { variant: 'secondary' },
-  manuell: { variant: 'secondary' },
-  unklar: {
-    variant: 'secondary',
-    className: 'bg-amber-500/15 text-amber-700 dark:text-amber-400',
-  },
-  duplikat: { variant: 'outline' },
-  rückgängig: { variant: 'ghost', className: 'text-muted-foreground' },
-  abgelehnt: { variant: 'ghost', className: 'text-muted-foreground' },
+const STATUS: Record<EntryStatus, { label: string; dot: string; muted?: boolean; warn?: boolean }> = {
+  sortiert: { label: 'Sortiert', dot: 'bg-success' },
+  manuell: { label: 'Manuell', dot: 'bg-success' },
+  unklar: { label: 'Unklar', dot: 'bg-warning', warn: true },
+  duplikat: { label: 'Duplikat', dot: 'bg-muted-foreground/60' },
+  rückgängig: { label: 'Rückgängig', dot: 'bg-muted-foreground/30', muted: true },
+  abgelehnt: { label: 'Abgelehnt', dot: 'bg-muted-foreground/30', muted: true },
 }
 
-const COLS = ['w-auto', 'w-[122px]', 'w-[22%]', 'w-[56px]', 'w-[88px]']
-
-function ColGroup() {
-  return (
-    <colgroup>
-      {COLS.map((c, i) => (
-        <col key={i} className={c} />
-      ))}
-    </colgroup>
-  )
-}
+const COLS = ['w-auto', 'w-[132px]', 'w-[24%]', 'w-[64px]', 'w-[112px]']
 
 type Pending = 'undo' | 'show' | 'check' | null
 
@@ -129,16 +111,16 @@ export function LogCard() {
   const undone = selected?.status === 'rückgängig' || selected?.status === 'abgelehnt'
 
   return (
-    <Card className="min-h-[22rem] flex-1">
+    <Card className="min-h-[24rem] flex-1">
       <CardHeader>
         <CardTitle>Protokoll</CardTitle>
         <CardDescription>Was zuletzt mit Ihren Dateien passiert ist.</CardDescription>
       </CardHeader>
       <CardContent className="flex min-h-0 flex-1 flex-col gap-3">
         {rows.length === 0 ? (
-          <div className="flex flex-1 flex-col items-center justify-center gap-2 rounded-lg border border-dashed px-6 py-8 text-center">
+          <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-8 text-center">
             <div className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-              <InboxIcon className="size-5" />
+              <InboxIcon />
             </div>
             <p className="text-sm font-medium">Noch nichts sortiert</p>
             <p className="max-w-sm text-sm text-muted-foreground">
@@ -147,27 +129,27 @@ export function LogCard() {
             </p>
           </div>
         ) : (
-          <div className="overflow-hidden rounded-lg border">
-            <Table className="table-fixed">
-              <ColGroup />
-              <TableHeader className="bg-muted/40">
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="h-9 text-xs text-muted-foreground">Datei</TableHead>
-                  <TableHead className="h-9 text-xs text-muted-foreground">Zeit</TableHead>
-                  <TableHead className="h-9 text-xs text-muted-foreground">Einsortiert nach</TableHead>
-                  <TableHead className="h-9 text-right text-xs text-muted-foreground">Sicher</TableHead>
-                  <TableHead className="h-9 text-xs text-muted-foreground">Status</TableHead>
-                </TableRow>
-              </TableHeader>
-            </Table>
-            <ScrollArea className="[&_[data-slot=scroll-area-viewport]]:max-h-60">
-              <Table className="table-fixed" aria-label="Protokoll">
-                <ColGroup />
+          <div className="relative min-h-40 flex-1">
+            <ScrollArea className="absolute inset-0">
+              <table className="w-full table-fixed text-sm" aria-label="Protokoll">
+                <colgroup>
+                  {COLS.map((c, i) => (
+                    <col key={i} className={c} />
+                  ))}
+                </colgroup>
+                <TableHeader className="sticky top-0 z-10 bg-card">
+                  <TableRow className="hover:bg-transparent">
+                    <TableHead className="h-9 text-xs font-medium text-muted-foreground">Datei</TableHead>
+                    <TableHead className="h-9 text-xs font-medium text-muted-foreground">Zeit</TableHead>
+                    <TableHead className="h-9 text-xs font-medium text-muted-foreground">Ordner</TableHead>
+                    <TableHead className="h-9 text-right text-xs font-medium text-muted-foreground">Sicher</TableHead>
+                    <TableHead className="h-9 pl-4 text-xs font-medium text-muted-foreground">Status</TableHead>
+                  </TableRow>
+                </TableHeader>
                 <TableBody>
                   {rows.map((e) => {
                     const isSel = e.id === selectedId
-                    const dim = e.status === 'rückgängig' || e.status === 'abgelehnt'
-                    const badge = STATUS_BADGE[e.status]
+                    const s = STATUS[e.status]
                     return (
                       <TableRow
                         key={e.id}
@@ -177,19 +159,19 @@ export function LogCard() {
                         tabIndex={0}
                         onClick={() => setSelectedId(e.id)}
                         onKeyDown={(ev) => onRowKey(ev, e.id)}
-                        className="cursor-default outline-none focus-visible:bg-muted/70 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
+                        className="h-10 cursor-default border-border/50 outline-none focus-visible:bg-muted/70 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
                       >
                         <TableCell
-                          className={cn('truncate font-medium', dim && 'text-muted-foreground')}
+                          className={cn('truncate font-medium', s.muted && 'text-muted-foreground')}
                           title={e.datei}
                         >
                           {e.datei}
                         </TableCell>
-                        <TableCell className="truncate text-xs text-muted-foreground" title={e.zeit}>
+                        <TableCell className="truncate text-xs text-muted-foreground tabular-nums" title={e.zeit}>
                           {e.zeit}
                         </TableCell>
                         <TableCell
-                          className={cn('truncate', dim && 'text-muted-foreground')}
+                          className={cn('truncate', s.muted && 'text-muted-foreground')}
                           title={e.nach || e.pfad}
                         >
                           {e.pfad || '–'}
@@ -197,22 +179,28 @@ export function LogCard() {
                         <TableCell className="text-right text-muted-foreground tabular-nums">
                           {e.konfidenz > 0 ? formatPercent(e.konfidenz) : '–'}
                         </TableCell>
-                        <TableCell>
-                          <Badge variant={badge.variant} className={badge.className}>
-                            {e.status}
-                          </Badge>
+                        <TableCell className="pl-4">
+                          <span
+                            className={cn(
+                              'inline-flex items-center gap-2 text-xs',
+                              s.warn ? 'font-medium text-warning' : 'text-muted-foreground',
+                            )}
+                          >
+                            <span className={cn('size-1.5 rounded-full', s.dot)} aria-hidden />
+                            {s.label}
+                          </span>
                         </TableCell>
                       </TableRow>
                     )
                   })}
                 </TableBody>
-              </Table>
+              </table>
             </ScrollArea>
           </div>
         )}
 
         {rows.length > 0 && (
-          <div className="min-h-14 rounded-lg bg-muted/40 px-3 py-2 text-sm" aria-live="polite">
+          <div className="min-h-10 text-sm" aria-live="polite">
             {selected ? (
               <>
                 <p>
@@ -235,21 +223,21 @@ export function LogCard() {
           </div>
         )}
 
-        <div className="mt-auto flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1">
           <Hint reason={!selected ? noSel : undone ? 'Dieser Eintrag wurde bereits rückgängig gemacht bzw. abgelehnt.' : undefined}>
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
               disabled={!selected || undone || pending !== null}
               onClick={() => void undo()}
             >
-              {pending === 'undo' ? <Spinner className="size-3.5" /> : <Undo2Icon />}
+              {pending === 'undo' ? <Spinner /> : <Undo2Icon />}
               Rückgängig
             </Button>
           </Hint>
           <Hint reason={!selected ? noSel : undefined}>
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
               disabled={!selected}
               onClick={() => setAssigning(selected)}
@@ -260,23 +248,23 @@ export function LogCard() {
           </Hint>
           <Hint reason={!selected ? noSel : undefined}>
             <Button
-              variant="outline"
+              variant="ghost"
               size="sm"
               disabled={!selected || pending !== null}
               onClick={() => void show()}
             >
-              {pending === 'show' ? <Spinner className="size-3.5" /> : <SearchIcon />}
+              {pending === 'show' ? <Spinner /> : <SearchIcon />}
               Im Explorer zeigen
             </Button>
           </Hint>
           <Button
-            variant="secondary"
+            variant="ghost"
             size="sm"
             className="ml-auto"
             disabled={pending === 'check'}
             onClick={() => void check()}
           >
-            {pending === 'check' ? <Spinner className="size-3.5" /> : <RefreshCwIcon />}
+            {pending === 'check' ? <Spinner /> : <RefreshCwIcon />}
             Jetzt prüfen
           </Button>
         </div>

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
-  ClipboardPasteIcon,
   FolderSearchIcon,
   ImageUpIcon,
   SparklesIcon,
@@ -33,9 +32,6 @@ import { Textarea } from '@/components/ui/textarea'
 import { api, isFail } from '@/lib/api'
 import { countNodes, fromApi } from '@/lib/tree'
 import { useApp } from '@/state/app'
-
-const SCREENSHOT_TIP =
-  'Tipp: Mit Windows-Taste + Umschalt + S einen Screenshot aufnehmen und danach hier einfügen.'
 
 function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -87,24 +83,6 @@ export function SourceCard({ active }: { active: boolean }) {
     return () => document.removeEventListener('paste', onPaste)
   }, [active, importBlob])
 
-  async function pasteFromClipboard() {
-    try {
-      const items = await navigator.clipboard.read()
-      for (const item of items) {
-        const type = item.types.find((t) => t.startsWith('image/'))
-        if (type) {
-          await importBlob(await item.getType(type), 'Zwischenablage.png')
-          return
-        }
-      }
-      toast.info(`Kein Bild in der Zwischenablage. ${SCREENSHOT_TIP}`)
-    } catch {
-      toast.info(
-        `Kein Zugriff auf die Zwischenablage – drücken Sie Strg+V, während dieses Fenster aktiv ist. ${SCREENSHOT_TIP}`,
-      )
-    }
-  }
-
   async function chooseImage() {
     if (loadingImage) return
     setLoadingImage(true)
@@ -146,15 +124,15 @@ export function SourceCard({ active }: { active: boolean }) {
   return (
     <Card className="min-h-0">
       <CardHeader>
-        <CardTitle>1 · Struktur vorgeben</CardTitle>
+        <CardTitle>Struktur vorgeben</CardTitle>
         <CardDescription>
           Bild oder Beschreibung – Claude baut daraus die Ordner.
         </CardDescription>
       </CardHeader>
       <ScrollArea className="min-h-0 flex-1">
-        <CardContent className="flex flex-col gap-3 pb-1">
+        <CardContent className="flex flex-col gap-4 pb-1">
           {image ? (
-            <div className="flex flex-col gap-2 rounded-lg border bg-muted/30 p-2">
+            <div className="flex flex-col gap-2 rounded-lg bg-muted/50 p-2">
               <div className="flex h-32 items-center justify-center overflow-hidden rounded-md bg-background/60">
                 <img
                   src={image.preview}
@@ -194,26 +172,18 @@ export function SourceCard({ active }: { active: boolean }) {
               className="flex items-center gap-3 rounded-lg border border-dashed border-input px-3.5 py-3 text-left outline-none transition-colors hover:bg-muted/50 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
             >
               <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-                {loadingImage ? <Spinner /> : <ImageUpIcon className="size-4" />}
+                {loadingImage ? <Spinner /> : <ImageUpIcon />}
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-medium">Bild hierher ziehen oder klicken</p>
+                <p className="text-sm font-medium">
+                  Bild hierher ziehen, klicken oder mit Strg+V einfügen
+                </p>
                 <p className="text-xs text-muted-foreground">
-                  Screenshot, Foto oder Export einer Ordnerstruktur (PNG, JPG)
+                  Screenshot (Win + Umschalt + S), Foto oder Export einer Ordnerstruktur
                 </p>
               </div>
             </div>
           )}
-
-          <Button
-            variant="outline"
-            className="w-full"
-            disabled={busy || loadingImage}
-            onClick={() => void pasteFromClipboard()}
-          >
-            <ClipboardPasteIcon />
-            Aus Zwischenablage (Strg+V)
-          </Button>
 
           <div className="flex flex-col gap-2">
             <Label htmlFor="wish">Beschreibung oder Wünsche (optional)</Label>
@@ -248,8 +218,8 @@ export function SourceCard({ active }: { active: boolean }) {
               </Button>
             </Hint>
             <Button
-              variant="secondary"
-              className="w-full"
+              variant="ghost"
+              className="w-full text-muted-foreground"
               disabled={busy}
               onClick={() => request('scan')}
             >

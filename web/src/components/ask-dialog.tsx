@@ -89,7 +89,7 @@ function AskDialog({
           </AlertDialogDescription>
         </AlertDialogHeader>
 
-        <div className="flex items-start gap-3 rounded-lg border bg-muted/30 px-3 py-2.5">
+        <div className="flex items-start gap-3 rounded-lg bg-muted/50 px-3 py-2.5">
           <FileIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
           <p className="min-w-0 text-sm font-medium break-all">{ask.file}</p>
         </div>
@@ -116,7 +116,7 @@ function AskDialog({
             aria-label="Sicherheit"
             className="h-1.5"
           />
-          <p className="text-xs text-muted-foreground">
+          <p className="text-xs text-muted-foreground tabular-nums">
             <span className="font-medium text-foreground">
               Sicherheit {formatPercent(ask.conf)}
             </span>

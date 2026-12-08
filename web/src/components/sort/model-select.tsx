@@ -132,7 +132,7 @@ export function ModelSelect({
           {error && (
             <div
               role="alert"
-              className="flex items-start justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+              className="flex items-start justify-between gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive"
             >
               <span className="min-w-0 break-words">{error}</span>
               <Button

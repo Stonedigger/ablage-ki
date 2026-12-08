@@ -14,10 +14,10 @@ Die Oberfläche nutzt Microsoft WebView2 (bei Windows 10/11 in der Regel vorhand
 
 ## Bedienung
 
-1. Tab **1 – Ordnerstruktur erstellen:** Bild hineinziehen, mit Strg+V aus der Zwischenablage einfügen oder auswählen und/oder einen Wunsch eintippen → „Struktur von Claude erstellen lassen“ → im Baum prüfen und anpassen → „Ordner jetzt anlegen“.
-2. Tab **2 – Sortieren & Einstellungen:** Dateien auf das Fenster ziehen (oder direkt in den Dump-Ordner legen). Sie werden einsortiert; Unsicheres landet in `_Unklar`. Jede Aktion steht im Protokoll und lässt sich rückgängig machen.
+1. Tab **1 – Struktur:** Bild hineinziehen, mit Strg+V aus der Zwischenablage einfügen oder per Klick auswählen und/oder einen Wunsch eintippen → „Struktur von Claude erstellen lassen“ → im Baum prüfen und anpassen (Ordner per Symbolleiste hinzufügen, umbenennen, beschreiben, verschieben, löschen) → „Ordner jetzt anlegen“.
+2. Tab **2 – Sortieren:** Dateien auf das Fenster ziehen (oder direkt in den Dump-Ordner legen). Sie werden einsortiert; Unsicheres landet in `_Unklar`. Jede Aktion steht im Protokoll und lässt sich rückgängig machen. Rechts liegen die Einstellungen.
 
-Einstellungen: was Claude ansehen darf (nur Dateiname · Dateiname + bei Unsicherheit Inhalt · immer Inhalt), Rückfrage vor jedem Einsortieren; unter „Erweitert“ KI-Modell (Sortieren / Struktur), Unsicherheitsschwelle, Umbenennen, Autostart; dunkles/helles Design.
+Einstellungen: was Claude ansehen darf (nur Dateiname · bei Unsicherheit auch Inhalt · immer Inhalt), Rückfrage vor jedem Einsortieren, Autostart, dunkles/helles Design; unter „Erweitert“ KI-Modell (Sortieren / Struktur), Unsicherheitsschwelle und Umbenennen.
 
 Es wird nie etwas gelöscht, nur verschoben. Einstellungen und Protokoll liegen in `%APPDATA%\AblageKI`.
 

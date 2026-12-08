@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { ChevronDownIcon, UserRoundIcon } from 'lucide-react'
+import { ChevronDownIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -78,36 +78,26 @@ export function SettingsCard() {
         <CardDescription>Wirken sofort – speichern ist nicht nötig.</CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
-        <section className="flex flex-col gap-3" aria-labelledby="acct">
-          <h3 id="acct" className="text-sm font-medium">
-            Claude-Konto
-          </h3>
-          <div className="flex items-center gap-3 rounded-lg border bg-muted/30 px-3 py-2">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-              <UserRoundIcon className="size-4" />
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium" title={account ?? undefined}>
-                {account ?? 'Nicht angemeldet'}
-              </p>
-              <p className="text-xs text-muted-foreground">
-                {account ? 'Angemeldet' : 'Bitte neu anmelden'}
-              </p>
-            </div>
+        <div className="flex flex-col gap-2">
+          <div className="min-w-0">
+            <p className="truncate text-sm font-medium" title={account ?? undefined}>
+              {account ?? 'Nicht angemeldet'}
+            </p>
+            <p className="text-xs text-muted-foreground">Claude-Konto</p>
           </div>
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => void startSetup(false)}>
+          <div className="-ml-2.5 flex gap-1">
+            <Button variant="ghost" size="sm" onClick={() => void startSetup(false)}>
               Verbindung testen
             </Button>
-            <Button variant="outline" size="sm" onClick={() => void startSetup(true)}>
+            <Button variant="ghost" size="sm" onClick={() => void startSetup(true)}>
               Neu anmelden
             </Button>
           </div>
-        </section>
+        </div>
 
         <Separator />
 
-        <section className="flex flex-col gap-4">
+        <section className="flex flex-col gap-5">
           <div className="flex flex-col gap-2">
             <Label htmlFor="content-mode">Was darf Claude zum Sortieren ansehen?</Label>
             <Select
@@ -158,14 +148,14 @@ export function SettingsCard() {
               size="sm"
               className="-mx-2 w-[calc(100%+1rem)] justify-between px-2 font-medium"
             >
-              Erweiterte Einstellungen
+              Erweitert
               <ChevronDownIcon
                 className={cn('transition-transform', advanced && 'rotate-180')}
               />
             </Button>
           </CollapsibleTrigger>
           <CollapsibleContent>
-            <div className="flex flex-col gap-4 pt-3">
+            <div className="flex flex-col gap-5 pt-4">
               <ModelSelect
                 id="model"
                 label="KI-Modell zum Sortieren"
@@ -207,7 +197,7 @@ export function SettingsCard() {
         </Collapsible>
 
         {version && (
-          <p className="text-xs text-muted-foreground">Ablage-KI · Version {version}</p>
+          <p className="text-xs text-muted-foreground tabular-nums">Ablage-KI · Version {version}</p>
         )}
       </CardContent>
     </Card>

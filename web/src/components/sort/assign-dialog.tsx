@@ -71,7 +71,7 @@ function Body({ entry, onClose }: { entry: Entry; onClose: () => void }) {
           In welchen Ordner soll „{entry.datei}“ verschoben werden?
         </DialogDescription>
       </DialogHeader>
-      <div className="h-64 overflow-hidden rounded-lg border bg-background/50">
+      <div className="h-64 overflow-hidden rounded-lg bg-background">
         {tree.length === 0 ? (
           <p className="p-6 text-center text-sm text-muted-foreground">
             Es gibt noch keine Ordnerstruktur. Legen Sie sie zuerst im Tab

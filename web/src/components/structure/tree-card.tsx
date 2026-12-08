@@ -59,9 +59,8 @@ function ToolButton({
   onClick,
   disabled,
   reason,
-  iconOnly,
-  collapse,
-  variant = 'outline',
+  showLabel,
+  destructive,
   tip,
 }: {
   icon: ReactNode
@@ -69,26 +68,26 @@ function ToolButton({
   onClick: () => void
   disabled?: boolean
   reason?: string
-  iconOnly?: boolean
-  /** Label verschwindet visuell, wenn die Werkzeugleiste schmal wird. */
-  collapse?: boolean
-  variant?: 'outline' | 'destructive'
+  /** Ohne showLabel nur Icon, das Label erscheint als Tooltip. */
+  showLabel?: boolean
+  destructive?: boolean
   tip?: string
 }) {
   const button = (
     <Button
-      variant={variant}
-      size={iconOnly ? 'icon-sm' : 'sm'}
+      variant="ghost"
+      size={showLabel ? 'sm' : 'icon-sm'}
       disabled={disabled}
       onClick={onClick}
-      aria-label={iconOnly ? label : undefined}
+      aria-label={showLabel ? undefined : label}
+      className={destructive ? 'text-muted-foreground hover:bg-destructive/10 hover:text-destructive' : undefined}
     >
       {icon}
-      {!iconOnly && (collapse ? <span className="@max-[34rem]:sr-only">{label}</span> : label)}
+      {showLabel && label}
     </Button>
   )
   if (disabled && reason) return <Hint reason={reason}>{button}</Hint>
-  if (tip || iconOnly || collapse) return <Tip label={tip ?? label}>{button}</Tip>
+  if (tip || !showLabel) return <Tip label={tip ?? label}>{button}</Tip>
   return button
 }
 
@@ -190,15 +189,16 @@ export function TreeCard() {
   return (
     <Card className="min-h-0">
       <CardHeader>
-        <CardTitle>2 · Prüfen und anpassen</CardTitle>
+        <CardTitle>Prüfen und anpassen</CardTitle>
         <CardDescription>
           Doppelklick zum Umbenennen. Die Beschreibungen steuern später das
           Sortieren.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex min-h-0 flex-1 flex-col gap-3">
-        <div className="@container flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1">
           <ToolButton
+            showLabel
             icon={<FolderPlusIcon />}
             label="Unterordner"
             disabled={busy}
@@ -207,6 +207,7 @@ export function TreeCard() {
             tip={selected ? `Neuer Ordner in „${selected.name}“` : 'Neuer Ordner auf oberster Ebene'}
           />
           <ToolButton
+            showLabel
             icon={<PlusIcon />}
             label="Ordner"
             disabled={busy}
@@ -217,7 +218,6 @@ export function TreeCard() {
           <ToolButton
             icon={<PencilIcon />}
             label="Umbenennen"
-            collapse
             disabled={busy || !selected}
             reason={busy ? 'Claude arbeitet gerade an der Struktur.' : none}
             onClick={() => selectedId && setEditingId(selectedId)}
@@ -226,7 +226,6 @@ export function TreeCard() {
           <ToolButton
             icon={<FileTextIcon />}
             label="Beschreibung"
-            collapse
             tip="Beschreibung bearbeiten"
             disabled={busy || !selected}
             reason={busy ? 'Claude arbeitet gerade an der Struktur.' : none}
@@ -234,7 +233,6 @@ export function TreeCard() {
           />
           <div className="flex gap-1.5">
             <ToolButton
-              iconOnly
               icon={<ArrowUpIcon />}
               label="Nach oben"
               disabled={busy || !where || where.index === 0}
@@ -246,7 +244,6 @@ export function TreeCard() {
               onClick={() => selectedId && commitTree(moveNode(tree, selectedId, -1))}
             />
             <ToolButton
-              iconOnly
               icon={<ArrowDownIcon />}
               label="Nach unten"
               disabled={
@@ -262,10 +259,9 @@ export function TreeCard() {
           </div>
           <div className="ml-auto">
             <ToolButton
-              variant="destructive"
+              destructive
               icon={<Trash2Icon />}
               label="Löschen"
-              collapse
               disabled={busy || !selected}
               reason={busy ? 'Claude arbeitet gerade an der Struktur.' : none}
               onClick={() => selectedId && requestDelete(selectedId)}
@@ -274,7 +270,7 @@ export function TreeCard() {
           </div>
         </div>
 
-        <div className="relative min-h-40 flex-1 overflow-hidden rounded-lg border bg-background/50 dark:bg-background/30">
+        <div className="relative min-h-40 flex-1 overflow-hidden rounded-lg bg-background">
           {tree.length === 0 && !struct.busy ? (
             <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
               <div className="flex size-10 items-center justify-center rounded-lg bg-muted text-muted-foreground">

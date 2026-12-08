@@ -75,7 +75,7 @@ export function StructureTab({ active }: { active: boolean }) {
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
+    <div className="flex h-full min-h-0 flex-col gap-4">
       <div className="flex items-center gap-3">
         <Label htmlFor="root" className="shrink-0">
           Hauptordner
@@ -103,8 +103,8 @@ export function StructureTab({ active }: { active: boolean }) {
         <TreeCard />
       </div>
 
-      <div className="flex items-center justify-between gap-4 border-t pt-3">
-        <p className="text-sm text-muted-foreground">
+      <div className="flex items-center justify-between gap-4">
+        <p className="text-sm text-muted-foreground tabular-nums">
           {total > 0
             ? `${total} Ordner in der Struktur`
             : 'Noch keine Ordnerstruktur'}
@@ -148,7 +148,7 @@ export function StructureTab({ active }: { active: boolean }) {
                 : ''}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <ul className="max-h-56 overflow-y-auto rounded-lg border bg-muted/30 p-2 text-sm">
+          <ul className="max-h-56 overflow-y-auto rounded-lg bg-muted/50 p-2 text-sm">
             {plan?.new.slice(0, MAX_LISTED).map((p) => (
               <li key={p} className="truncate px-1 py-0.5" title={p}>
                 {p}

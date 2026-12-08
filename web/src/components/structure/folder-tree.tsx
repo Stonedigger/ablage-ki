@@ -130,10 +130,10 @@ export function FolderTree({
             aria-expanded={hasKids ? open : undefined}
             style={{ paddingLeft: indent(depth) }}
             className={cn(
-              'flex h-8 shrink-0 cursor-default items-center gap-1 rounded-md pr-2 text-sm',
+              'flex h-9 shrink-0 cursor-default items-center gap-1 rounded-md pr-2 text-sm',
               selected
-                ? 'bg-accent text-accent-foreground ring-1 ring-inset ring-foreground/10'
-                : 'hover:bg-muted/50',
+                ? 'bg-foreground/[0.08]'
+                : 'hover:bg-foreground/[0.04]',
             )}
             onClick={() => {
               onSelect(node.id)

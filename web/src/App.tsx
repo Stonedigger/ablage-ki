@@ -54,11 +54,11 @@ function Shell() {
           inert={setup.active}
         >
           <AppHeader />
-          <div className="min-h-0 flex-1 px-6 pt-1 pb-4">
-            <TabsContent value="tab1" forceMount className="h-full data-[state=inactive]:hidden">
+          <div className="min-h-0 flex-1 px-6 pt-1 pb-6">
+            <TabsContent value="tab1" forceMount className="h-full data-[state=active]:animate-in data-[state=active]:fade-in-0 data-[state=inactive]:hidden">
               <StructureTab active={tab === 'tab1'} />
             </TabsContent>
-            <TabsContent value="tab2" forceMount className="h-full data-[state=inactive]:hidden">
+            <TabsContent value="tab2" forceMount className="h-full data-[state=active]:animate-in data-[state=active]:fade-in-0 data-[state=inactive]:hidden">
               <SortTab />
             </TabsContent>
           </div>
