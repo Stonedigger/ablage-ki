@@ -21,7 +21,7 @@ import sorter
 import structure as st
 from config import APP_NAME, Config, data_dir
 
-VERSION = "2.0.0"
+VERSION = "2.0.1"
 TITLE = "Ablage-KI"
 NO_WINDOW = 0x08000000
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
