@@ -11,7 +11,7 @@ import sys
 import threading
 import tkinter as tk
 from pathlib import Path
-from tkinter import filedialog
+from tkinter import filedialog, ttk
 
 import claude_cli as cli
 import sorter
@@ -53,7 +53,6 @@ STATUS_COLORS = {"ok": "success", "busy": "info", "warn": "warning", "error": "d
 ICONS = {"wait": "○", "run": "…", "ok": "✓", "err": "✗"}
 ICON_COLORS = {"wait": "muted", "run": "info", "ok": "success", "err": "destructive"}
 NO_WINDOW = 0x08000000
-PING_MODEL = "haiku"
 
 
 def label_for(model: str) -> str:
@@ -70,11 +69,13 @@ class App:
         self.cfg = Config.load()
         ui.set_theme(self.cfg.theme)
         ui.init(tk_root)
+        self.toast = ui.Toast(tk_root)
         self.protocol = sorter.Log()
         self.q: queue.Queue = queue.Queue()
         self.engine: sorter.Engine | None = None
         self.setup_running = False
         self.image_path: str | None = None
+        self.photo = None
         self.tmp_dirs: list = []
         self.iid2node: dict = {}
         self.node2iid: dict = {}
@@ -82,12 +83,19 @@ class App:
         self.flat = st.flatten(self.nodes)
 
         tk_root.title("Ablage-KI")
-        tk_root.geometry("1120x820")
-        tk_root.minsize(1020, 780)
+        sw, sh = tk_root.winfo_screenwidth(), tk_root.winfo_screenheight()
+        w, h = min(px(1120), sw - px(40)), min(px(800), sh - px(90))
+        tk_root.geometry(f"{w}x{h}+{max(0, (sw - w) // 2)}+{max(0, (sh - h) // 3)}")
+        tk_root.minsize(min(px(1040), w), min(px(600), h))
         ui.style_window(tk_root)
         tk_root.protocol("WM_DELETE_WINDOW", self.on_close)
         self.build_setup()
         self.build_main()
+        self.tk.bind_all("<Control-v>", self.on_ctrl_v)
+        try:
+            ui.enable_file_drop(tk_root, self.on_drop)
+        except Exception:
+            logging.exception("Drag & Drop nicht verfügbar")
         self.tk.after(100, self.pump)
         self.start_setup()
         if minimized:
@@ -227,7 +235,7 @@ class App:
         self.setup_running = False
         self.acct_label.config(text=status.get("email", ""))
         self.setup.pack_forget()
-        self.main.pack(fill="both", expand=True, padx=px(28), pady=px(22))
+        self.main.pack(fill="both", expand=True, padx=px(28), pady=px(20))
         if self.engine is None:
             self.engine = sorter.Engine(self.cfg, lambda: self.flat, lambda k, v: self.ui(self.on_engine, k, v),
                                         self.protocol)
@@ -258,11 +266,12 @@ class App:
         head = tk.Frame(self.main, bg=C["bg"])
         head.pack(fill="x")
         ui.Label(head, "Ablage-KI", size=18, w="bold").pack(side="left")
-        ui.Label(head, "Dokumente automatisch einsortieren", muted=True).pack(side="left", padx=(px(12), 0), pady=(px(6), 0))
+        ui.Label(head, "Dokumente automatisch einsortieren", muted=True).pack(side="left", padx=(px(12), 0),
+                                                                              pady=(px(6), 0))
         self.tabs = ui.Tabs(self.main)
-        self.tabs.pack(fill="both", expand=True, pady=(px(14), 0))
+        self.tabs.pack(fill="both", expand=True, pady=(px(12), 0))
         self.tab1 = self.tabs.add("1   Ordnerstruktur erstellen")
-        self.tab2 = self.tabs.add("2   Dump-Ordner & Einstellungen")
+        self.tab2 = self.tabs.add("2   Sortieren & Einstellungen")
         self.build_tab1()
         self.build_tab2()
         self.refresh_tree()
@@ -276,7 +285,8 @@ class App:
         bottom.pack(side="bottom", fill="x", pady=(px(12), 0))
         self.count_label = ui.Label(bottom, "", muted=True)
         self.count_label.pack(side="left")
-        ui.Button(bottom, "Ordner jetzt anlegen  →", self.create_folders, size="lg").pack(side="right")
+        self.create_btn = ui.Button(bottom, "Ordner jetzt anlegen  →", self.create_folders, size="lg")
+        self.create_btn.pack(side="right")
 
         row = tk.Frame(t, bg=C["bg"])
         row.pack(fill="x")
@@ -286,33 +296,50 @@ class App:
                                                                          padx=px(10))
         ui.Button(row, "Ändern …", self.choose_root, variant="outline").pack(side="left")
 
-        c1 = ui.Card(t, "1 · Wie soll die Ordnerstruktur aussehen?",
-                     "Bild hochladen (Screenshot, Foto, Export aus einem anderen Programm) und/oder kurz beschreiben.")
-        c1.pack(fill="x", pady=(px(12), 0))
-        b = c1.body
-        r1 = tk.Frame(b, bg=C["bg"])
-        r1.pack(fill="x")
-        ui.Button(r1, "Bild auswählen …", self.choose_image, variant="outline").pack(side="left")
-        ui.Button(r1, "Aus Zwischenablage", self.paste_image, variant="outline").pack(side="left", padx=px(8))
-        self.img_label = ui.Label(r1, "Kein Bild gewählt", muted=True)
-        self.img_label.pack(side="left", padx=px(6))
-        ui.Button(r1, "✕", self.clear_image, variant="ghost", size="sm", width=28).pack(side="right")
-        self.wish = ui.TextArea(b, 2)
-        self.wish.pack(fill="x", pady=(px(10), 0))
-        r2 = tk.Frame(b, bg=C["bg"])
-        r2.pack(fill="x", pady=(px(10), 0))
-        self.gen_btn = ui.Button(r2, "Struktur von Claude erstellen lassen", self.generate)
-        self.gen_btn.pack(side="left")
-        ui.Button(r2, "Vorhandene Ordner einlesen", self.scan_existing, variant="secondary").pack(side="left",
-                                                                                                    padx=px(8))
-        self.gen_status = ui.Label(r2, "", muted=True)
-        self.gen_status.pack(side="left", padx=px(8))
+        cols = tk.Frame(t, bg=C["bg"])
+        cols.pack(fill="both", expand=True, pady=(px(12), 0))
 
-        c2 = ui.Card(t, "2 · Prüfen und anpassen")
-        c2.pack(fill="both", expand=True, pady=(px(12), 0))
+        # links: Struktur vorgeben
+        left = tk.Frame(cols, bg=C["bg"], width=px(360))
+        left.pack(side="left", fill="y")
+        left.pack_propagate(False)
+        c1 = ui.Card(left, "1 · Struktur vorgeben", "Bild oder Beschreibung – Claude baut daraus die Ordner.")
+        c1.pack(fill="both", expand=True)
+        scroll = ui.ScrollFrame(c1.body, 330)
+        scroll.pack(fill="both", expand=True)
+        b = scroll.inner
+        self.drop1 = ui.DropZone(b, "Bild hierher ziehen oder klicken",
+                                 "Screenshot, Foto oder Export einer Ordnerstruktur (PNG, JPG)",
+                                 command=self.choose_image, height=120)
+        self.drop1.pack(fill="x")
+        r1 = tk.Frame(b, bg=C["bg"])
+        r1.pack(fill="x", pady=(px(8), 0))
+        ui.Button(r1, "Aus Zwischenablage (Strg+V)", self.paste_image, variant="outline", size="sm").pack(side="left")
+        self.img_remove = ui.Button(r1, "Bild entfernen", self.clear_image, variant="ghost", size="sm")
+        ui.Label(b, "Beschreibung oder Wünsche (optional)", size=9, w="medium").pack(anchor="w", pady=(px(14), px(4)))
+        self.wish = ui.TextArea(b, 3)
+        self.wish.pack(fill="x")
+        ui.Label(b, "z. B. „Ingenieurbüro – Projekte nach Jahr, dazu Personal und Buchhaltung“", muted=True, size=9,
+                 wrap=320).pack(anchor="w", pady=(px(4), 0))
+        self.gen_btn = ui.Button(b, "Struktur von Claude erstellen lassen", self.generate, size="lg")
+        self.gen_btn.pack(fill="x", pady=(px(14), 0))
+        r2 = tk.Frame(b, bg=C["bg"])
+        r2.pack(fill="x", pady=(px(8), 0))
+        self.spinner = ui.Spinner(r2, 16)
+        self.gen_status = ui.Label(r2, "", muted=True, size=9, wrap=300)
+        self.gen_status.pack(side="left", padx=(px(6), 0))
+        ui.Button(b, "Vorhandene Ordner einlesen", self.scan_existing, variant="secondary").pack(
+            fill="x", pady=(px(10), 0))
+
+        # rechts: Struktur prüfen
+        right = tk.Frame(cols, bg=C["bg"])
+        right.pack(side="left", fill="both", expand=True, padx=(px(16), 0))
+        c2 = ui.Card(right, "2 · Prüfen und anpassen",
+                     "Doppelklick zum Umbenennen. Die Beschreibungen steuern später das Sortieren.")
+        c2.pack(fill="both", expand=True)
         b2 = c2.body
         r3 = tk.Frame(b2, bg=C["bg"])
-        r3.pack(side="bottom", fill="x", pady=(px(10), 0))
+        r3.pack(side="bottom", fill="x", pady=(px(12), 0))
         ui.Label(r3, "Änderungswunsch an Claude", w="medium").pack(side="left")
         self.change_var = tk.StringVar()
         e = ui.Entry(r3, textvariable=self.change_var)
@@ -321,20 +348,33 @@ class App:
         self.change_btn = ui.Button(r3, "Anwenden", self.apply_change, variant="secondary")
         self.change_btn.pack(side="left")
         bar = tk.Frame(b2, bg=C["bg"])
-        bar.pack(side="top", fill="x", pady=(px(8), px(8)))
-        for text, cmd in (("+ Unterordner", self.add_child), ("+ Gleiche Ebene", self.add_sibling),
-                          ("Umbenennen", self.rename_node), ("Beschreibung ändern", self.edit_desc),
-                          ("▲", lambda: self.move_node(-1)), ("▼", lambda: self.move_node(1)),
-                          ("Löschen", self.delete_node)):
-            ui.Button(bar, text, cmd, variant="outline", size="sm").pack(side="left", padx=(0, px(6)))
+        bar.pack(side="top", fill="x", pady=(px(4), px(10)))
+        self.tree_actions = {}
+        for key, text, cmd, needs_sel in (
+                ("child", "+ Unterordner", self.add_child, False), ("sib", "+ Ordner", self.add_sibling, False),
+                ("ren", "Umbenennen", self.rename_node, True), ("desc", "Beschreibung", self.edit_desc, True),
+                ("up", "▲", lambda: self.move_node(-1), True), ("down", "▼", lambda: self.move_node(1), True),
+                ("del", "Löschen", self.delete_node, True)):
+            btn = ui.Button(bar, text, cmd, variant="outline", size="sm")
+            btn.pack(side="left", padx=(0, px(6)))
+            self.tree_actions[key] = (btn, needs_sel)
         frame, self.tree = ui.Tree(b2, columns=("desc",), selectmode="browse", height=5)
         self.tree.heading("#0", text="Ordner", anchor="w")
-        self.tree.heading("desc", text="Hier gehört hinein (Grundlage fürs Sortieren)", anchor="w")
-        self.tree.column("#0", width=px(300))
-        self.tree.column("desc", width=px(420))
+        self.tree.heading("desc", text="Hier gehört hinein", anchor="w")
+        self.tree.column("#0", width=px(260))
+        self.tree.column("desc", width=px(360))
         frame.pack(fill="both", expand=True)
+        self.tree_empty = ui.EmptyState(frame, "Noch keine Ordner",
+                                        "Links ein Bild oder eine Beschreibung angeben – oder mit „+ Unterordner“ "
+                                        "von Hand beginnen.")
         self.tree.bind("<Double-1>", lambda e: self.rename_node())
         self.tree.bind("<Delete>", lambda e: self.delete_node())
+        self.tree.bind("<<TreeviewSelect>>", lambda e: self.update_tree_buttons())
+
+    def update_tree_buttons(self):
+        has = self.selected() is not None
+        for btn, needs in self.tree_actions.values():
+            btn.configure(state="normal" if (has or not needs) else "disabled")
 
     # ---- Struktur-Daten
     def load_structure(self):
@@ -367,8 +407,11 @@ class App:
             iid = self.node2iid[id(select)]
             self.tree.selection_set(iid)
             self.tree.see(iid)
+        self.tree_empty.show(not self.nodes)
+        self.create_btn.configure(state="normal" if self.flat else "disabled")
         self.count_label.config(text=f"{len(self.flat)} Ordner in der Struktur" if self.flat else
-                                "Noch keine Ordnerstruktur – Bild oder Beschreibung angeben, oder Ordner von Hand hinzufügen.")
+                                "Noch keine Ordnerstruktur")
+        self.update_tree_buttons()
 
     def selected(self):
         sel = self.tree.selection()
@@ -453,7 +496,7 @@ class App:
         if d:
             self.cfg.set(root=str(Path(d)))
             self.root_var.set(self.cfg.root)
-            self.dump_var.set(str(self.cfg.dump_dir))
+            self.refresh_paths()
 
     # ---- Bild
     def choose_image(self):
@@ -462,7 +505,14 @@ class App:
         if f:
             self.set_image(f)
 
-    def paste_image(self):
+    def on_ctrl_v(self, e=None):
+        if not self.main.winfo_ismapped() or self.tabs.current is not self.tab1:
+            return
+        if isinstance(self.tk.focus_get(), (tk.Text, tk.Entry, ttk.Entry, ttk.Combobox)):
+            return  # normales Einfügen von Text nicht stören
+        self.paste_image(quiet=True)
+
+    def paste_image(self, quiet=False):
         try:
             from PIL import ImageGrab
             img = ImageGrab.grabclipboard()
@@ -476,7 +526,7 @@ class App:
             p = os.path.join(d, "zwischenablage.png")
             img.save(p)
             self.set_image(p)
-        else:
+        elif not quiet:
             ui.info(self.tk, "Kein Bild in der Zwischenablage",
                     "Tipp: Mit Windows-Taste + Umschalt + S einen Screenshot machen und dann hier einfügen.")
 
@@ -485,17 +535,35 @@ class App:
             ui.info(self.tk, "Bildformat", "Bitte ein Bild im Format PNG, JPG, GIF oder WEBP wählen.")
             return
         self.image_path = path
-        self.img_label.config(text="Bild: " + Path(path).name, fg=C["fg"])
+        self.photo = None
+        try:
+            from PIL import Image, ImageTk
+            with Image.open(path) as im:
+                im = im.convert("RGB")
+                im.thumbnail((px(330), px(80)))
+                self.photo = ImageTk.PhotoImage(im)
+        except Exception:
+            logging.exception("Bildvorschau")
+        self.drop1.set_preview(self.photo, Path(path).name)
+        self.img_remove.pack(side="left", padx=(px(6), 0))
 
     def clear_image(self):
         self.image_path = None
-        self.img_label.config(text="Kein Bild gewählt", fg=C["muted"])
+        self.photo = None
+        self.drop1.clear()
+        self.img_remove.pack_forget()
 
     # ---- Claude: Struktur erzeugen / ändern
     def busy_struct(self, on, text=""):
         for b in (self.gen_btn, self.change_btn):
             b.configure(state="disabled" if on else "normal")
         self.gen_status.config(text=text)
+        if on:
+            self.spinner.pack(side="left", before=self.gen_status)
+            self.spinner.start()
+        else:
+            self.spinner.stop()
+            self.spinner.pack_forget()
 
     def structure_call(self, prompt, image=None):
         """Läuft im Hintergrund. -> Liste neuer Knoten"""
@@ -516,7 +584,8 @@ class App:
     def generate(self):
         wish = self.wish.get("1.0", "end").strip()
         if not self.image_path and not wish:
-            ui.info(self.tk, "Eingabe fehlt", "Bitte ein Bild wählen oder kurz beschreiben, welche Ordner Sie braucht.")
+            ui.info(self.tk, "Eingabe fehlt",
+                    "Bitte ein Bild wählen oder kurz beschreiben, welche Ordner Sie brauchen.")
             return
         if self.nodes and not ui.confirm(self.tk, "Struktur ersetzen?", "Die aktuelle Struktur wird ersetzt.",
                                          ok="Ersetzen"):
@@ -551,6 +620,7 @@ class App:
         self.busy_struct(False)
         self.nodes = nodes
         self.changed()
+        self.toast.show(f"Struktur fertig: {len(self.flat)} Ordner. Bitte prüfen und anpassen.", "success")
 
     def struct_fail(self, e):
         self.busy_struct(False)
@@ -562,24 +632,21 @@ class App:
     def scan_existing(self):
         nodes = st.scan_dir(self.cfg.root_dir)
         if not nodes:
-            ui.info(self.tk, "Keine Ordner gefunden", f"Im Hauptordner\n{self.cfg.root}\nwurden keine Unterordner gefunden.")
+            ui.info(self.tk, "Keine Ordner gefunden",
+                    f"Im Hauptordner {self.cfg.root} wurden keine Unterordner gefunden.")
             return
         if self.nodes and not ui.confirm(self.tk, "Struktur ersetzen?", "Die aktuelle Struktur wird ersetzt.",
                                          ok="Ersetzen"):
             return
         self.nodes = nodes
         self.changed()
-        ui.info(self.tk, "Ordner eingelesen",
-                "Tipp: Mit dem „Änderungswunsch an Claude“ z. B. „Ergänze zu jedem Ordner eine Beschreibung“ – das "
-                "verbessert das Sortieren.")
+        self.toast.show("Vorhandene Ordner übernommen. Tipp: Per Änderungswunsch lassen sich Beschreibungen "
+                        "ergänzen.", "success", 7000)
 
     def create_folders(self):
-        if not self.nodes:
-            ui.info(self.tk, "Noch leer", "Es gibt noch keine Struktur.")
-            return
         new, existing = st.plan(self.cfg.root_dir, self.nodes)
         if not new:
-            ui.info(self.tk, "Schon vorhanden", "Alle Ordner existieren bereits.")
+            self.toast.show("Alle Ordner existieren bereits.", "info")
             self.tabs.select(self.tab2)
             return
         sample = "\n".join("  " + p for p in new[:12]) + (f"\n  … und {len(new) - 12} weitere" if len(new) > 12 else "")
@@ -595,45 +662,66 @@ class App:
             ui.error(self.tk, "Teilweise angelegt", f"{made} Ordner angelegt, {len(errors)} Fehler:\n" +
                      "\n".join(f"{p}: {e}" for p, e in errors[:5]))
         else:
-            ui.info(self.tk, "Fertig", f"{made} Ordner wurden angelegt. Jetzt können Sie Dateien in den Dump-Ordner legen.")
+            self.toast.show(f"{made} Ordner angelegt. Jetzt Dateien in den Dump-Ordner legen.", "success")
         self.tabs.select(self.tab2)
 
     # ---------------- Tab 2
     def build_tab2(self):
         t = self.tab2
-        right = tk.Frame(t, bg=C["bg"])
+        right = ui.ScrollFrame(t, width=350)
         right.pack(side="right", fill="y", padx=(px(16), 0))
         left = tk.Frame(t, bg=C["bg"])
         left.pack(side="left", fill="both", expand=True)
 
-        top = tk.Frame(left, bg=C["bg"])
+        # --- Status + Ablage
+        hero = ui.Card(left)
+        hero.pack(fill="x")
+        hb = hero.body
+        top = tk.Frame(hb, bg=C["bg"])
         top.pack(fill="x")
-        self.status_badge = ui.Badge(top, "Starte …", C["muted"])
-        self.status_badge.pack(side="left")
+        holder = tk.Frame(top, bg=C["bg"], width=px(26), height=px(26))
+        holder.pack(side="left")
+        holder.pack_propagate(False)
+        self.dot = tk.Canvas(holder, width=px(14), height=px(14), bg=C["bg"], highlightthickness=0, bd=0)
+        self.dot.place(relx=0.5, rely=0.5, anchor="center")
+        self.status_spinner = ui.Spinner(holder, 20)
+        self.status_text = ui.Label(top, "Starte …", size=13, w="bold")
+        self.status_text.pack(side="left", padx=(px(6), 0))
         self.watch_var = tk.BooleanVar(value=bool(self.cfg.watch))
         ui.Switch(top, "Automatisch sortieren", self.watch_var, self.toggle_watch).pack(side="right")
+        self.status_detail = ui.Label(hb, "", muted=True, size=9, wrap=600)
+        self.status_detail.pack(anchor="w", pady=(px(2), 0))
+        self.status_sub = ui.Label(hb, "", muted=True)
+        self.status_sub.pack(anchor="w", pady=(px(2), 0))
+        self.drop2 = ui.DropZone(hb, "Dateien hier ablegen",
+                                 "Dateien aus dem Explorer auf dieses Fenster ziehen – oder klicken und auswählen. "
+                                 "Sie landen im Dump-Ordner und werden automatisch einsortiert.",
+                                 command=self.choose_files, height=104)
+        self.drop2.pack(fill="x", pady=(px(14), 0))
+        r = tk.Frame(hb, bg=C["bg"])
+        r.pack(fill="x", pady=(px(12), 0))
+        ui.Button(r, "Dump-Ordner öffnen", lambda: self.open_path(self.cfg.dump_dir)).pack(side="left")
+        ui.Button(r, "Ändern …", self.choose_dump, variant="outline").pack(side="left", padx=px(8))
+        self.dump_label = ui.Label(hb, "", muted=True, size=9, wrap=640)
+        self.dump_label.pack(anchor="w", pady=(px(8), 0))
 
-        c = ui.Card(left, "Dump-Ordner", "Alles, was hier hineingelegt wird, sortiert Claude in Ihre Ordnerstruktur ein.")
-        c.pack(fill="x", pady=(px(12), 0))
-        row = tk.Frame(c.body, bg=C["bg"])
-        row.pack(fill="x")
-        self.dump_var = tk.StringVar(value=str(self.cfg.dump_dir))
-        ui.Entry(row, textvariable=self.dump_var, state="readonly").pack(side="left", fill="x", expand=True)
-        ui.Button(row, "Öffnen", lambda: self.open_path(self.cfg.dump_dir), variant="outline").pack(side="right")
-        ui.Button(row, "Ändern …", self.choose_dump, variant="outline").pack(side="right", padx=px(8))
-
+        # --- Protokoll
         p = ui.Card(left, "Protokoll")
         p.pack(fill="both", expand=True, pady=(px(12), 0))
         pb = p.body
         btns = tk.Frame(pb, bg=C["bg"])
         btns.pack(side="bottom", fill="x", pady=(px(10), 0))
-        ui.Button(btns, "Rückgängig", self.undo_selected, variant="outline", size="sm").pack(side="left")
-        ui.Button(btns, "Von Hand zuordnen …", self.assign_selected, variant="outline", size="sm").pack(
-            side="left", padx=px(8))
-        ui.Button(btns, "Im Explorer zeigen", self.show_file, variant="outline", size="sm").pack(side="left")
+        self.log_actions = [
+            ui.Button(btns, "Rückgängig", self.undo_selected, variant="outline", size="sm"),
+            ui.Button(btns, "Von Hand zuordnen …", self.assign_selected, variant="outline", size="sm"),
+            ui.Button(btns, "Im Explorer zeigen", self.show_file, variant="outline", size="sm"),
+        ]
+        for i, b in enumerate(self.log_actions):
+            b.pack(side="left", padx=(0 if i == 0 else px(8), 0))
+            b.configure(state="disabled")
         ui.Button(btns, "Jetzt prüfen", lambda: self.engine and self.engine.check_now(), variant="secondary",
                   size="sm").pack(side="right")
-        self.reason_label = ui.Label(pb, "", muted=True, size=9, wrap=640)
+        self.reason_label = ui.Label(pb, "", muted=True, size=9, wrap=600)
         self.reason_label.pack(side="bottom", anchor="w", pady=(px(8), 0))
         frame, self.log_tree = ui.Tree(pb, columns=("zeit", "pfad", "konf", "status"), show="tree headings",
                                        selectmode="browse", height=6)
@@ -646,57 +734,65 @@ class App:
         self.log_tree.tag_configure("rückgängig", foreground=C["muted"])
         self.log_tree.tag_configure("abgelehnt", foreground=C["muted"])
         frame.pack(fill="both", expand=True)
-        self.log_tree.bind("<<TreeviewSelect>>", lambda e: self.show_reason())
+        self.log_empty = ui.EmptyState(frame, "Noch nichts sortiert",
+                                       "Sobald Dateien im Dump-Ordner landen, erscheinen sie hier – mit Ziel, "
+                                       "Sicherheit und Begründung.")
+        self.log_tree.bind("<<TreeviewSelect>>", lambda e: self.on_log_select())
         self.log_tree.bind("<Double-1>", lambda e: self.show_file())
 
-        s = ui.Card(right, "Einstellungen")
-        s.pack(fill="y")
+        # --- Einstellungen
+        s = ui.Card(right.inner, "Einstellungen")
+        s.pack(fill="x", padx=(0, px(2)))
         sb = s.body
         ui.Label(sb, "Claude-Konto", size=9, w="medium").pack(anchor="w")
-        self.acct_label = ui.Label(sb, "", muted=True)
+        self.acct_label = ui.Label(sb, "", muted=True, wrap=290)
         self.acct_label.pack(anchor="w", pady=(px(2), px(6)))
-        r = tk.Frame(sb, bg=C["bg"])
-        r.pack(fill="x")
-        ui.Button(r, "Verbindung testen", lambda: self.start_setup(), variant="outline", size="sm").pack(side="left")
-        ui.Button(r, "Neu anmelden", lambda: self.start_setup(force_login=True), variant="outline",
+        rr = tk.Frame(sb, bg=C["bg"])
+        rr.pack(fill="x")
+        ui.Button(rr, "Verbindung testen", lambda: self.start_setup(), variant="outline", size="sm").pack(side="left")
+        ui.Button(rr, "Neu anmelden", lambda: self.start_setup(force_login=True), variant="outline",
                   size="sm").pack(side="left", padx=px(6))
-        ui.Separator(sb).pack(fill="x", pady=px(12))
+        ui.Separator(sb).pack(fill="x", pady=px(14))
 
-        self.model_field(sb, "KI-Modell zum Sortieren", "model")
-        self.model_field(sb, "KI-Modell für die Struktur-Erstellung", "model_struct")
-        ui.Label(sb, "Eigenen Modellnamen eintippen und Enter drücken.", muted=True, size=8).pack(anchor="w",
-                                                                                                  pady=(px(4), 0))
-
-        ui.Label(sb, "Was darf Claude zum Sortieren ansehen?", size=9, w="medium").pack(anchor="w", pady=(px(12), px(3)))
+        ui.Label(sb, "Was darf Claude zum Sortieren ansehen?", size=9, w="medium").pack(anchor="w", pady=(0, px(4)))
         self.content_var = tk.StringVar(value=key_for(CONTENT_MODES, self.cfg.content_mode))
-        cb = ui.Select(sb, textvariable=self.content_var, values=list(CONTENT_MODES), state="readonly", width=34)
+        cb = ui.Select(sb, textvariable=self.content_var, values=list(CONTENT_MODES), state="readonly", width=30)
         cb.pack(fill="x")
-        self.content_hint = ui.Label(sb, CONTENT_HINTS[self.cfg.content_mode], muted=True, size=8, wrap=290)
+        self.content_hint = ui.Label(sb, CONTENT_HINTS[self.cfg.content_mode], muted=True, size=9, wrap=290)
         self.content_hint.pack(anchor="w", pady=(px(4), 0))
         cb.bind("<<ComboboxSelected>>", self.on_content_mode)
 
-        ui.Label(sb, "Bei Unsicherheit", size=9, w="medium").pack(anchor="w", pady=(px(12), px(3)))
-        self.level_var = tk.StringVar(value=min(LEVELS, key=lambda k: abs(LEVELS[k] - float(self.cfg.threshold))))
-        cb2 = ui.Select(sb, textvariable=self.level_var, values=list(LEVELS), state="readonly", width=34)
-        cb2.pack(fill="x")
-        cb2.bind("<<ComboboxSelected>>", lambda e: self.cfg.set(threshold=LEVELS[self.level_var.get()]))
-        ui.Separator(sb).pack(fill="x", pady=px(12))
-
         self.confirm_var = tk.BooleanVar(value=bool(self.cfg.confirm))
         ui.Switch(sb, "Vor jedem Einsortieren nachfragen", self.confirm_var,
-                  lambda: self.cfg.set(confirm=self.confirm_var.get())).pack(anchor="w", pady=px(4))
+                  lambda: self.cfg.set(confirm=self.confirm_var.get()), wrap=250).pack(anchor="w", pady=(px(14), 0))
+        ui.Separator(sb).pack(fill="x", pady=px(14))
+
+        adv = ui.Collapsible(sb, "Erweiterte Einstellungen")
+        adv.pack(fill="x")
+        ab = adv.body
+        self.model_field(ab, "KI-Modell zum Sortieren", "model")
+        self.model_field(ab, "KI-Modell für die Struktur-Erstellung", "model_struct")
+        ui.Label(ab, "Eigenen Modellnamen eintippen und Enter drücken.", muted=True, size=9).pack(anchor="w",
+                                                                                                  pady=(px(4), 0))
+        ui.Label(ab, "Bei Unsicherheit", size=9, w="medium").pack(anchor="w", pady=(px(12), px(4)))
+        self.level_var = tk.StringVar(value=min(LEVELS, key=lambda k: abs(LEVELS[k] - float(self.cfg.threshold))))
+        cb2 = ui.Select(ab, textvariable=self.level_var, values=list(LEVELS), state="readonly", width=30)
+        cb2.pack(fill="x")
+        cb2.bind("<<ComboboxSelected>>", lambda e: self.cfg.set(threshold=LEVELS[self.level_var.get()]))
         self.rename_var = tk.BooleanVar(value=bool(self.cfg.rename))
-        ui.Switch(sb, "Dateien umbenennen (JJJJ-MM-TT_Art_Thema)", self.rename_var,
-                  lambda: self.cfg.set(rename=self.rename_var.get())).pack(anchor="w", pady=px(4))
+        ui.Switch(ab, "Dateien umbenennen (JJJJ-MM-TT_Art_Thema)", self.rename_var,
+                  lambda: self.cfg.set(rename=self.rename_var.get()), wrap=250).pack(anchor="w", pady=(px(14), px(4)))
         self.auto_var = tk.BooleanVar(value=self.autostart_enabled())
-        ui.Switch(sb, "Mit Windows starten", self.auto_var, self.toggle_autostart).pack(anchor="w", pady=px(4))
+        ui.Switch(ab, "Mit Windows starten", self.auto_var, self.toggle_autostart).pack(anchor="w", pady=px(4))
         self.dark_var = tk.BooleanVar(value=self.cfg.theme != "light")
-        ui.Switch(sb, "Dunkles Design", self.dark_var, self.toggle_theme).pack(anchor="w", pady=px(4))
+        ui.Switch(ab, "Dunkles Design", self.dark_var, self.toggle_theme).pack(anchor="w", pady=px(4))
+        self.refresh_paths()
+        self.set_status("off", "Starte …")
 
     def model_field(self, parent, label, key):
-        ui.Label(parent, label, size=9, w="medium").pack(anchor="w", pady=(px(8), px(3)))
+        ui.Label(parent, label, size=9, w="medium").pack(anchor="w", pady=(px(10), px(4)))
         var = tk.StringVar(value=label_for(self.cfg.values[key]))
-        cb = ui.Select(parent, textvariable=var, values=list(MODEL_PRESETS), width=34)
+        cb = ui.Select(parent, textvariable=var, values=list(MODEL_PRESETS), width=30)
         cb.pack(fill="x")
         handler = lambda e=None: self.on_model(key, var, cb)
         cb.bind("<<ComboboxSelected>>", handler)
@@ -717,7 +813,8 @@ class App:
             return
         cb.state(["disabled"])  # eigener Modellname: erst mit einer Testanfrage prüfen
         self.bg(lambda: cli.ping(value),
-                lambda _: (cb.state(["!disabled"]), self.cfg.set(**{key: value})),
+                lambda _: (cb.state(["!disabled"]), self.cfg.set(**{key: value}),
+                           self.toast.show(f"Modell „{value}“ funktioniert und ist aktiv.", "success")),
                 lambda e: (cb.state(["!disabled"]), var.set(label_for(old)),
                            ui.error(self.tk, "Modell nicht nutzbar", f"„{value}“ hat nicht funktioniert:\n{e}")))
 
@@ -728,18 +825,21 @@ class App:
 
     def toggle_theme(self):
         self.cfg.set(theme="dark" if self.dark_var.get() else "light")
-        ui.info(self.tk, "Design geändert", "Das neue Design wird beim nächsten Start von Ablage-KI angewendet.")
+        self.toast.show("Das neue Design gilt ab dem nächsten Start von Ablage-KI.", "info", 6000)
 
     def toggle_watch(self):
         self.cfg.set(watch=self.watch_var.get())
         if self.engine:
             self.engine.check_now()
 
+    def refresh_paths(self):
+        self.dump_label.config(text=f"Dump-Ordner: {self.cfg.dump_dir}")
+
     def choose_dump(self):
         d = filedialog.askdirectory(title="Dump-Ordner wählen", initialdir=str(self.cfg.dump_dir))
         if d:
             self.cfg.set(dump=str(Path(d)))
-            self.dump_var.set(str(self.cfg.dump_dir))
+            self.refresh_paths()
             if self.engine:
                 self.engine.check_now()
 
@@ -747,10 +847,67 @@ class App:
         p.mkdir(parents=True, exist_ok=True)
         os.startfile(str(p))
 
+    # ---- Dateien hinzufügen (Drag & Drop / Auswahl)
+    def choose_files(self):
+        files = filedialog.askopenfilenames(title="Dateien zum Einsortieren wählen")
+        if files:
+            self.add_to_dump([Path(f) for f in files])
+
+    def on_drop(self, files):
+        if not self.main.winfo_ismapped():
+            return
+        paths = [Path(f) for f in files]
+        if self.tabs.current is self.tab1 and len(paths) == 1 and paths[0].suffix.lower() in sorter.IMG_EXT:
+            self.set_image(str(paths[0]))
+            self.toast.show("Bild übernommen.", "success")
+            return
+        self.add_to_dump(paths)
+
+    def add_to_dump(self, paths):
+        dump = self.cfg.dump_dir
+
+        def work():
+            dump.mkdir(parents=True, exist_ok=True)
+            n = 0
+            for p in paths:
+                if p.is_dir():
+                    shutil.copytree(p, sorter.unique_path(dump, p.name))
+                elif p.is_file():
+                    shutil.copy2(p, sorter.unique_path(dump, p.name))
+                else:
+                    continue
+                n += 1
+            return n
+
+        def done(n):
+            self.toast.show(f"{n} Element(e) in den Dump-Ordner gelegt – Claude sortiert gleich ein.", "success")
+            self.tabs.select(self.tab2)
+            if self.engine:
+                self.engine.check_now()
+
+        self.bg(work, done)
+
+    # ---- Status
+    def set_status(self, level, text):
+        color = C[STATUS_COLORS.get(level, "muted")]
+        self.dot.delete("all")
+        r = px(5)
+        self.dot.create_oval(px(7) - r, px(7) - r, px(7) + r, px(7) + r, fill=color, outline=color)
+        head, _, detail = text.partition(" – ")
+        self.status_text.config(text=head if len(head) < 60 else head[:57] + "…")
+        self.status_detail.config(text=detail)
+        if level == "busy":
+            self.dot.place_forget()
+            self.status_spinner.place(relx=0.5, rely=0.5, anchor="center")
+            self.status_spinner.start()
+        else:
+            self.status_spinner.stop()
+            self.status_spinner.place_forget()
+            self.dot.place(relx=0.5, rely=0.5, anchor="center")
+
     def on_engine(self, kind, value):
         if kind == "status":
-            level, text = value
-            self.status_badge.set(text if len(text) < 95 else text[:92] + "…", C[STATUS_COLORS.get(level, "muted")])
+            self.set_status(*value)
         elif kind == "entry":
             self.refresh_log()
         elif kind == "auth":
@@ -814,21 +971,34 @@ class App:
     def refresh_log(self):
         sel = self.log_tree.selection()
         self.log_tree.delete(*self.log_tree.get_children())
-        for e in reversed(self.protocol.entries[-300:]):
+        entries = self.protocol.entries
+        for e in reversed(entries[-300:]):
             tags = (e["status"],) if e["status"] in ("unklar", "rückgängig", "abgelehnt") else ()
             self.log_tree.insert("", "end", iid=e["id"], text=e["datei"], tags=tags,
                                  values=(e["zeit"], e["pfad"], f"{float(e.get('konfidenz', 0)):.0%}", e["status"]))
         for s in sel:
             if self.log_tree.exists(s):
                 self.log_tree.selection_set(s)
+        self.log_empty.show(not entries)
+        done = sum(1 for e in entries if e["status"] in ("sortiert", "manuell", "duplikat"))
+        unklar = sum(1 for e in entries if e["status"] == "unklar")
+        if not entries:
+            sub = "Noch keine Datei verarbeitet."
+        else:
+            sub = f"{done} Dateien einsortiert" + (f" · {unklar} warten auf Ihre Zuordnung (Ordner „_Unklar“)"
+                                                   if unklar else "")
+        self.status_sub.config(text=sub)
+        self.on_log_select()
 
     def sel_entry(self):
         sel = self.log_tree.selection()
         return self.protocol.get(sel[0]) if sel else None
 
-    def show_reason(self):
+    def on_log_select(self):
         e = self.sel_entry()
         self.reason_label.config(text=f"Begründung: {e['grund']}" if e else "")
+        for b in self.log_actions:
+            b.configure(state="normal" if e else "disabled")
 
     def show_file(self):
         e = self.sel_entry()
@@ -838,17 +1008,17 @@ class App:
     def undo_selected(self):
         e = self.sel_entry()
         if not e:
-            ui.info(self.tk, "Rückgängig", "Bitte zuerst einen Eintrag im Protokoll auswählen.")
             return
         err = sorter.undo(self.protocol, e)
         if err:
             ui.info(self.tk, "Rückgängig nicht möglich", err)
+        else:
+            self.toast.show(f"„{e['datei']}“ liegt wieder am ursprünglichen Ort.", "success")
         self.refresh_log()
 
     def assign_selected(self):
         e = self.sel_entry()
         if not e:
-            ui.info(self.tk, "Zuordnen", "Bitte zuerst einen Eintrag im Protokoll auswählen.")
             return
         target = self.pick_folder()
         if not target:
@@ -856,6 +1026,8 @@ class App:
         err = sorter.assign(self.protocol, e, self.cfg.root_dir, target)
         if err:
             ui.info(self.tk, "Zuordnen nicht möglich", err)
+        else:
+            self.toast.show(f"„{e['datei']}“ liegt jetzt in {target}.", "success")
         self.refresh_log()
 
     def pick_folder(self):

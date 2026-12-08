@@ -12,10 +12,10 @@ Voraussetzung: ein Claude-Konto (Pro, Max, Team oder Enterprise). Bei Firmendoku
 
 ## Bedienung
 
-1. Tab **1 – Ordnerstruktur erstellen:** Bild wählen und/oder Wunsch eintippen → „Struktur von Claude erstellen lassen“ → im Baum prüfen/anpassen → „Ordner jetzt anlegen“.
-2. Tab **2 – Dump-Ordner & Einstellungen:** Dateien in den Dump-Ordner legen. Sie werden einsortiert; Unsicheres landet in `_Unklar`. Jede Aktion steht im Protokoll und lässt sich rückgängig machen.
+1. Tab **1 – Ordnerstruktur erstellen:** Bild hineinziehen, mit Strg+V aus der Zwischenablage einfügen oder auswählen und/oder einen Wunsch eintippen → „Struktur von Claude erstellen lassen“ → im Baum prüfen und anpassen → „Ordner jetzt anlegen“.
+2. Tab **2 – Sortieren & Einstellungen:** Dateien auf das Fenster ziehen (oder direkt in den Dump-Ordner legen). Sie werden einsortiert; Unsicheres landet in `_Unklar`. Jede Aktion steht im Protokoll und lässt sich rückgängig machen.
 
-Einstellungen: KI-Modell (Sortieren / Struktur), was Claude ansehen darf (nur Dateiname · Dateiname + bei Unsicherheit Inhalt · immer Inhalt), Rückfrage vor jedem Einsortieren, Umbenennen, Autostart, dunkles/helles Design.
+Einstellungen: was Claude ansehen darf (nur Dateiname · Dateiname + bei Unsicherheit Inhalt · immer Inhalt), Rückfrage vor jedem Einsortieren; unter „Erweitert“ KI-Modell (Sortieren / Struktur), Unsicherheitsschwelle, Umbenennen, Autostart, dunkles/helles Design.
 
 Es wird nie etwas gelöscht, nur verschoben. Einstellungen und Protokoll liegen in `%APPDATA%\AblageKI`.
 
