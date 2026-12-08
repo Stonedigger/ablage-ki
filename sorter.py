@@ -277,11 +277,11 @@ class Engine(threading.Thread):
         if time.time() < self.backoff_until:
             return
         if not self.cfg.watch:
-            self.emit("status", ("off", "Automatisches Sortieren ist ausgeschaltet"))
+            self.emit("status", ("off", "Pausiert – Automatisches Sortieren ist ausgeschaltet"))
             return
         flat = self.get_flat()
         if not flat:
-            self.emit("status", ("warn", "Bitte zuerst im Schritt 1 eine Ordnerstruktur erstellen"))
+            self.emit("status", ("warn", "Noch keine Struktur – Bitte zuerst im Schritt 1 eine Ordnerstruktur erstellen"))
             return
         dump = self.cfg.dump_dir
         dump.mkdir(parents=True, exist_ok=True)

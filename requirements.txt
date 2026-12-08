@@ -1,3 +1,4 @@
+pywebview
 pillow
 pypdf
 pyinstaller

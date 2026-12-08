@@ -10,23 +10,27 @@ Dokumente einfach in einen **Dump-Ordner** werfen – Claude sortiert sie automa
 
 Voraussetzung: ein Claude-Konto (Pro, Max, Team oder Enterprise). Bei Firmendokumenten vorher mit IT/Datenschutz klären, ob sie an Anthropic gesendet werden dürfen – oder in den Einstellungen „Nur Dateiname und Titel“ wählen, dann verlässt kein Inhalt den Rechner.
 
+Die Oberfläche nutzt Microsoft WebView2 (bei Windows 10/11 in der Regel vorhanden, sonst installiert das Programm es beim Start selbst).
+
 ## Bedienung
 
 1. Tab **1 – Ordnerstruktur erstellen:** Bild hineinziehen, mit Strg+V aus der Zwischenablage einfügen oder auswählen und/oder einen Wunsch eintippen → „Struktur von Claude erstellen lassen“ → im Baum prüfen und anpassen → „Ordner jetzt anlegen“.
 2. Tab **2 – Sortieren & Einstellungen:** Dateien auf das Fenster ziehen (oder direkt in den Dump-Ordner legen). Sie werden einsortiert; Unsicheres landet in `_Unklar`. Jede Aktion steht im Protokoll und lässt sich rückgängig machen.
 
-Einstellungen: was Claude ansehen darf (nur Dateiname · Dateiname + bei Unsicherheit Inhalt · immer Inhalt), Rückfrage vor jedem Einsortieren; unter „Erweitert“ KI-Modell (Sortieren / Struktur), Unsicherheitsschwelle, Umbenennen, Autostart, dunkles/helles Design.
+Einstellungen: was Claude ansehen darf (nur Dateiname · Dateiname + bei Unsicherheit Inhalt · immer Inhalt), Rückfrage vor jedem Einsortieren; unter „Erweitert“ KI-Modell (Sortieren / Struktur), Unsicherheitsschwelle, Umbenennen, Autostart; dunkles/helles Design.
 
 Es wird nie etwas gelöscht, nur verschoben. Einstellungen und Protokoll liegen in `%APPDATA%\AblageKI`.
 
 ## Selbst bauen
 
-Python 3.11+ und `build.bat` → `dist\AblageKI.exe`.
+Python 3.11+ und Node.js 20+, dann `build.bat` → `dist\AblageKI.exe` (Frontend wird gebaut und in die `.exe` eingepackt).
 
-| Datei | Inhalt |
+| Pfad | Inhalt |
 |---|---|
-| `app.py` | Oberfläche |
-| `ui_kit.py` | Widgets im Stil von shadcn/ui (dunkel/hell) |
+| `app.py` | Fenster (pywebview/WebView2) und Backend-API für die Oberfläche |
+| `web/` | Oberfläche: React + Tailwind + [shadcn/ui](https://ui.shadcn.com/), Geist-Schrift |
 | `sorter.py` | Überwachung, Sortierlogik, Protokoll, Rückgängig |
 | `claude_cli.py` | Anbindung an die Claude-CLI |
 | `structure.py`, `config.py` | Ordnerbaum, Einstellungen |
+
+Oberfläche entwickeln: `cd web && npm run dev` → im Browser `http://localhost:5173/?mock=1` (Mock-Backend, Zustände per `&state=setup|tab1|tab2|ask|empty`).
